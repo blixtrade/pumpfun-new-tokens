@@ -5,7 +5,8 @@ import { run, API } from '../index.js';
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures.json', import.meta.url), 'utf8'));
 const routes = {
-  "/v1/memecoin/launches?limit=5": "launches"
+  "/v1/memecoin/launches?limit=5": "launches",
+  "/v1/memecoin/launches?limit=50": "launches"
 };
 let calls = [];
 globalThis.fetch = async (url, init = {}) => {
@@ -38,6 +39,59 @@ for (const c of cases) {
     if (c.body) assert.deepEqual(JSON.parse(calls.find((x) => x.url === API + c.path).init.body), c.body);
   });
 }
+
+test('filters tokens by min dev buy', async () => {
+  const result = await run({
+    limit: '5',
+    'min-dev-buy': '1'
+  });
+
+  assert.equal(result.data.launches.length, 1);
+  assert.equal(result.data.launches[0].symbol, 'DEBTDOG');
+});
+
+test('accepts decimal min dev buy', async () => {
+  const result = await run({
+    limit: '5',
+    'min-dev-buy': '0.5'
+  });
+
+  assert.equal(result.data.launches.length, 1);
+  assert.equal(result.data.launches[0].symbol, 'DEBTDOG');
+});
+
+test('rejects invalid min dev buy', async () => {
+  const cases = ['-1', 'abc', 'Infinity'];
+
+  for (const value of cases) {
+    await assert.rejects(
+      run({ 'min-dev-buy': value }),
+      /Invalid --min-dev-buy/
+    );
+  }
+});
+
+test('rejects invalid interval', async () => {
+  const cases = ['0', '0.5', '-1', 'abc'];
+
+  for (const value of cases) {
+    await assert.rejects(
+      run({ interval: value }),
+      /Invalid interval/
+    );
+  }
+});
+
+test('watch mode filters tokens by min dev buy', async () => {
+  const result = await run({
+    watch: true,
+    once: true,
+    'min-dev-buy': '1'
+  });
+
+  assert.equal(result.data.launches.length, 1);
+  assert.equal(result.data.launches[0].symbol, 'DEBTDOG');
+});
 
 test('a missing key fails before any request', async () => {
   const k = process.env.MEMECOINAPI_KEY; delete process.env.MEMECOINAPI_KEY; calls = [];
