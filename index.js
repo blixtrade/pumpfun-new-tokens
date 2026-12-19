@@ -1,7 +1,7 @@
 import { call, addr, API, KEY_URL, MemecoinApiError } from './lib/client.js';
 import { usd, pct, num, short, ago, yes, table } from './lib/format.js';
 export { API, KEY_URL, MemecoinApiError };
-export const USAGE = 'Usage: pumpfun-new-tokens [--limit 20] [--watch] [--json]';
+export const USAGE = 'Usage: pumpfun-new-tokens [--limit 20] [--watch] [--json] [--interval] [--min-dev-buy]';
 
 /** The newest pump.fun launches, newest first. */
 export const newTokens = ({ limit = 20, ...o } = {}) => call('/v1/memecoin/launches', { ...o, query: { limit } });
@@ -14,13 +14,28 @@ export const view = (d) => table(d.launches || [], [
 
 export async function run(args) {
   const limit = Number(args.limit) || 20;
-  if (!args.watch) { const data = await newTokens({ limit }); return { data, text: view(data) }; }
+  let interval;
+  if (args.interval === undefined) { interval = 5; }
+  else { interval = Number(args.interval); if (!Number.isFinite(interval) || !Number.isInteger(interval) || interval < 1) throw new Error('Invalid interval'); }
+  let minDevBuy;
+  if (args['min-dev-buy'] === undefined) { minDevBuy = 0; }
+  else { minDevBuy = Number(args['min-dev-buy']); if (!Number.isFinite(minDevBuy) || minDevBuy < 0) throw new Error('Invalid --min-dev-buy'); }
+
+  const filterData = (data) => ({ ...data, launches: (data.launches || []).filter((t) => minDevBuy === 0 || (t.creator_bought_sol != null && t.creator_bought_sol >= minDevBuy)) });
+
+  if (!args.watch) {
+    const data = await newTokens({ limit });
+    const filtered = filterData(data);
+    return { data: filtered, text: view(filtered) };
+  }
+
   const seen = new Set();
   for (;;) {
     const d = await newTokens({ limit: 50 });
-    const fresh = (d.launches || []).filter((t) => !seen.has(t.mint)).reverse();
+    const copy = filterData(d);
+    const fresh = copy.launches.filter((t) => !seen.has(t.mint)).reverse();
     for (const t of fresh) { if (seen.size) console.log([new Date().toLocaleTimeString(), t.symbol, usd(t.market_cap_usd), t.mint].join('  ')); seen.add(t.mint); }
-    if (args.once) return { data: d, text: '' };
-    await new Promise((r) => setTimeout(r, 5000));
+    if (args.once) return { data: copy, text: '' };
+    await new Promise((r) => setTimeout(r, interval * 1000));
   }
 }
