@@ -13,7 +13,9 @@ export const view = (d) => table(d.launches || [], [
 ]);
 
 export async function run(args) {
-  const limit = Number(args.limit) || 20;
+  let limit;
+  if (args.limit === undefined) { limit = 20; }
+  else { limit = Number(args.limit); if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('Invalid --limit: expected an integer between 1 and 50\n' + USAGE); }
   let interval;
   if (args.interval === undefined) { interval = 5; }
   else { interval = Number(args.interval); if (!Number.isFinite(interval) || !Number.isInteger(interval) || interval < 1) throw new Error('Invalid interval'); }

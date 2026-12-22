@@ -6,6 +6,8 @@ import { run, API } from '../index.js';
 const fx = JSON.parse(readFileSync(new URL('./fixtures.json', import.meta.url), 'utf8'));
 const routes = {
   "/v1/memecoin/launches?limit=5": "launches",
+  "/v1/memecoin/launches?limit=10": "launches",
+  "/v1/memecoin/launches?limit=20": "launches",
   "/v1/memecoin/launches?limit=50": "launches"
 };
 let calls = [];
@@ -69,6 +71,17 @@ test('rejects invalid min dev buy', async () => {
       /Invalid --min-dev-buy/
     );
   }
+});
+
+test('rejects invalid limit', async () => {
+  for (const value of ['0', '51', 'foo', '-5', '2.5']) {
+    await assert.rejects(run({ limit: value }), /Invalid --limit/);
+  }
+});
+
+test('accepts limit 10 and omitted limit', async () => {
+  assert.ok((await run({ limit: '10' })).text.length > 0);
+  assert.ok((await run({})).text.length > 0);
 });
 
 test('rejects invalid interval', async () => {
