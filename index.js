@@ -36,7 +36,7 @@ export async function run(args) {
     const d = await newTokens({ limit: 50 });
     const copy = filterData(d);
     const fresh = copy.launches.filter((t) => !seen.has(t.mint)).reverse();
-    for (const t of fresh) { if (seen.size) console.log([new Date().toLocaleTimeString(), t.symbol, usd(t.market_cap_usd), t.mint].join('  ')); seen.add(t.mint); }
+    for (const t of fresh) { if (args.json) console.log(JSON.stringify(t)); else if (seen.size) console.log([new Date().toLocaleTimeString(), t.symbol, usd(t.market_cap_usd), t.mint].join('  ')); seen.add(t.mint); }
     if (args.once) return { data: copy, text: '' };
     await new Promise((r) => setTimeout(r, interval * 1000));
   }

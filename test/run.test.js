@@ -106,6 +106,15 @@ test('watch mode filters tokens by min dev buy', async () => {
   assert.equal(result.data.launches[0].symbol, 'DEBTDOG');
 });
 
+test('watch with json emits newline-delimited JSON', async () => {
+  const lines = [];
+  const orig = console.log;
+  console.log = (s) => lines.push(s);
+  try { await run({ _: [], watch: true, json: true, once: true }); } finally { console.log = orig; }
+  assert.ok(lines.length > 0, 'emits at least one line');
+  for (const line of lines) assert.ok(JSON.parse(line).mint, 'line parses as JSON with mint');
+});
+
 test('a missing key fails before any request', async () => {
   const k = process.env.MEMECOINAPI_KEY; delete process.env.MEMECOINAPI_KEY; calls = [];
   await assert.rejects(run(cases[0].args), (e) => e.code === 'missing_api_key');
