@@ -115,6 +115,25 @@ test('watch with json emits newline-delimited JSON', async () => {
   for (const line of lines) assert.ok(JSON.parse(line).mint, 'line parses as JSON with mint');
 });
 
+test('watch recovers from a transient API error', async () => {
+  const f = globalThis.fetch;
+  let polls = 0;
+  globalThis.fetch = async (url, init) => {
+    polls += 1;
+    if (polls === 1) throw new Error('502 Bad Gateway');
+    return f(url, init);
+  };
+  const errors = [];
+  const orig = console.error;
+  console.error = (...a) => errors.push(a.join(' '));
+  try {
+    const result = await run({ watch: true, once: true });
+    assert.ok(result.data.launches.length > 0, 'second poll succeeds');
+  } finally { globalThis.fetch = f; console.error = orig; }
+  assert.equal(polls, 2);
+  assert.ok(errors.some((s) => s.includes('502')), 'failure is logged');
+});
+
 test('a missing key fails before any request', async () => {
   const k = process.env.MEMECOINAPI_KEY; delete process.env.MEMECOINAPI_KEY; calls = [];
   await assert.rejects(run(cases[0].args), (e) => e.code === 'missing_api_key');

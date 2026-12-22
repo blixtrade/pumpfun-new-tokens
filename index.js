@@ -32,12 +32,20 @@ export async function run(args) {
   }
 
   const seen = new Set();
+  let failures = 0;
   for (;;) {
-    const d = await newTokens({ limit: 50 });
-    const copy = filterData(d);
-    const fresh = copy.launches.filter((t) => !seen.has(t.mint)).reverse();
-    for (const t of fresh) { if (args.json) console.log(JSON.stringify(t)); else if (seen.size) console.log([new Date().toLocaleTimeString(), t.symbol, usd(t.market_cap_usd), t.mint].join('  ')); seen.add(t.mint); }
-    if (args.once) return { data: copy, text: '' };
+    try {
+      const d = await newTokens({ limit: 50 });
+      const copy = filterData(d);
+      const fresh = copy.launches.filter((t) => !seen.has(t.mint)).reverse();
+      for (const t of fresh) { if (args.json) console.log(JSON.stringify(t)); else if (seen.size) console.log([new Date().toLocaleTimeString(), t.symbol, usd(t.market_cap_usd), t.mint].join('  ')); seen.add(t.mint); }
+      if (args.once) return { data: copy, text: '' };
+    } catch (e) {
+      failures += 1;
+      if (args.once && failures > 1) throw e;
+      console.error('watch poll failed, retrying:', e.message);
+      if (args.once) continue;
+    }
     await new Promise((r) => setTimeout(r, interval * 1000));
   }
 }
