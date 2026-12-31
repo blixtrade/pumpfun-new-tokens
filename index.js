@@ -1,7 +1,7 @@
 import { call, addr, API, KEY_URL, MemecoinApiError } from './lib/client.js';
 import { usd, pct, num, short, ago, yes, table } from './lib/format.js';
 export { API, KEY_URL, MemecoinApiError };
-export const USAGE = 'Usage: pumpfun-new-tokens [--limit 20] [--watch] [--json] [--interval] [--min-dev-buy]';
+export const USAGE = 'Usage: pumpfun-new-tokens [--limit 20] [--watch] [--json] [--interval] [--min-dev-buy] [--min-mcap <usd>]';
 
 /** The newest pump.fun launches, newest first. */
 export const newTokens = ({ limit = 20, ...o } = {}) => call('/v1/memecoin/launches', { ...o, query: { limit } });
@@ -22,8 +22,12 @@ export async function run(args) {
   let minDevBuy;
   if (args['min-dev-buy'] === undefined) { minDevBuy = 0; }
   else { minDevBuy = Number(args['min-dev-buy']); if (!Number.isFinite(minDevBuy) || minDevBuy < 0) throw new Error('Invalid --min-dev-buy'); }
+  let minMcap;
+  if (args['min-mcap'] === undefined) { minMcap = 0; }
+  else { minMcap = args['min-mcap'] === true ? NaN : Number(args['min-mcap']); if (!Number.isFinite(minMcap) || minMcap < 0) throw new Error('Invalid --min-mcap'); }
 
-  const filterData = (data) => ({ ...data, launches: (data.launches || []).filter((t) => minDevBuy === 0 || (t.creator_bought_sol != null && t.creator_bought_sol >= minDevBuy)) });
+  const atLeast = (value, min) => min === 0 || (value != null && value >= min);
+  const filterData = (data) => ({ ...data, launches: (data.launches || []).filter((t) => atLeast(t.creator_bought_sol, minDevBuy) && atLeast(t.market_cap_usd, minMcap)) });
 
   if (!args.watch) {
     const data = await newTokens({ limit });
