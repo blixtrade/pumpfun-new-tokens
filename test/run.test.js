@@ -73,6 +73,26 @@ test('rejects invalid min dev buy', async () => {
   }
 });
 
+test('filters tokens by min market cap in snapshot and watch modes', async () => {
+  const caps = fx.launches.launches.map((t) => t.market_cap_usd).sort((a, b) => a - b);
+  const top = caps.at(-1);
+  assert.ok(caps[0] < top, 'the fixture has different market caps');
+
+  for (const mode of [{}, { watch: true, once: true }]) {
+    const { data } = await run({ ...mode, 'min-mcap': String(top) });
+    assert.deepEqual(data.launches.map((t) => t.market_cap_usd), caps.filter((cap) => cap === top));
+    assert.equal((await run({ ...mode, 'min-mcap': '0' })).data.launches.length, caps.length);
+    assert.equal((await run({ ...mode, 'min-mcap': String(top + 1) })).data.launches.length, 0);
+  }
+});
+
+test('rejects invalid min market cap', async () => {
+  // `true` is what the parser gives for a flag without a value.
+  for (const value of ['-1', 'abc', 'Infinity', true]) {
+    await assert.rejects(run({ 'min-mcap': value }), /Invalid --min-mcap/);
+  }
+});
+
 test('rejects invalid limit', async () => {
   for (const value of ['0', '51', 'foo', '-5', '2.5']) {
     await assert.rejects(run({ limit: value }), /Invalid --limit/);
