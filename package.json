@@ -1,6 +1,6 @@
 {
   "name": "pumpfun-new-tokens",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Get every new pump.fun token as it launches: name, ticker, market cap, curve progress and creator, as a CLI with --watch or a Node library. Powered by memecoinapi.com.",
   "type": "module",
   "main": "index.js",
